@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RideFlow — Welcome</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .landing {
+      min-height: 100vh;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      padding: 40px 20px; position: relative;
+    }
+    .landing::before {
+      content: '';
+      position: fixed; inset: 0;
+      background:
+        radial-gradient(ellipse at 20% 10%, rgba(248,187,208,0.50) 0%, transparent 55%),
+        radial-gradient(ellipse at 80% 90%, rgba(240,224,214,0.55) 0%, transparent 55%),
+        radial-gradient(ellipse at 60% 40%, rgba(252,228,236,0.30) 0%, transparent 45%);
+      pointer-events: none;
+    }
+    .brand { text-align: center; margin-bottom: 52px; position: relative; z-index: 1; }
+    .brand-badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 18px; border: 1px solid var(--pink-pale);
+      border-radius: 20px; font-size: 11px; font-weight: 600;
+      letter-spacing: 1.5px; text-transform: uppercase;
+      color: var(--pink); background: #fff; margin-bottom: 24px;
+    }
+    .brand-badge::before {
+      content: ''; width: 6px; height: 6px; border-radius: 50%;
+      background: var(--pink); animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%,100% { opacity:1; transform:scale(1); }
+      50% { opacity:.4; transform:scale(.7); }
+    }
+    .brand h1 {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(56px, 11vw, 96px);
+      font-weight: 700; line-height: 0.92;
+      letter-spacing: -2px; color: var(--text); margin-bottom: 18px;
+    }
+    .brand h1 em { font-style: italic; color: var(--pink); }
+    .brand p { font-size: 16px; color: var(--text-muted); max-width: 360px; margin: 0 auto; line-height: 1.7; }
+    .modes {
+      display: grid; grid-template-columns: repeat(3,1fr);
+      gap: 16px; width: 100%; max-width: 720px; position: relative; z-index: 1;
+    }
+    .mode-card {
+      display: flex; flex-direction: column; align-items: flex-start; gap: 12px;
+      padding: 28px 22px; background: #fff;
+      border: 1.5px solid var(--beige-deep); border-radius: var(--radius);
+      cursor: pointer; text-decoration: none; transition: all 0.25s;
+      box-shadow: var(--shadow); position: relative; overflow: hidden;
+    }
+    .mode-card::after {
+      content: ''; position: absolute; inset: 0;
+      background: linear-gradient(135deg, var(--pink-blush), transparent);
+      opacity: 0; transition: opacity 0.25s;
+    }
+    .mode-card:hover { border-color: var(--pink); transform: translateY(-5px); box-shadow: var(--shadow-md); }
+    .mode-card:hover::after { opacity: 1; }
+    .mode-icon {
+      width: 50px; height: 50px; border-radius: 14px;
+      background: linear-gradient(135deg, var(--pink-blush), var(--beige-mid));
+      border: 1.5px solid var(--pink-pale);
+      display: flex; align-items: center; justify-content: center; font-size: 22px;
+      position: relative; z-index: 1;
+    }
+    .mode-title { font-family: 'Playfair Display', serif; font-size: 19px; font-weight: 700; color: var(--text); position: relative; z-index: 1; }
+    .mode-desc { font-size: 13px; color: var(--text-muted); line-height: 1.5; position: relative; z-index: 1; }
+    .mode-arrow { margin-top: auto; font-size: 18px; color: var(--pink); opacity: 0; transform: translateX(-6px); transition: all 0.2s; position: relative; z-index: 1; }
+    .mode-card:hover .mode-arrow { opacity: 1; transform: translateX(0); }
+    @media (max-width: 620px) { .modes { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="landing">
+    <div class="brand">
+      <div class="brand-badge">Live System</div>
+      <h1>Ride<em>Flow</em></h1>
+      <p>Elegant ride-hailing for Rawalpindi. Choose your role to continue.</p>
+    </div>
+    <div class="modes">
+      <a class="mode-card" href="user.html">
+        <div class="mode-icon">🚗</div>
+        <div class="mode-title">Passenger</div>
+        <div class="mode-desc">Book a ride, browse drivers, pick your fare.</div>
+        <div class="mode-arrow">→</div>
+      </a>
+      <a class="mode-card" href="driver.html">
+        <div class="mode-icon">🚘</div>
+        <div class="mode-title">Driver</div>
+        <div class="mode-desc">See passenger requests and accept rides.</div>
+        <div class="mode-arrow">→</div>
+      </a>
+      <a class="mode-card" href="admin.html">
+        <div class="mode-icon">🛠</div>
+        <div class="mode-title">Admin</div>
+        <div class="mode-desc">Full system overview — drivers, rides, revenue.</div>
+        <div class="mode-arrow">→</div>
+      </a>
+    </div>
+  </div>
+</body>
+</html>

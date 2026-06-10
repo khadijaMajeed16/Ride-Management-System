@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RideFlow — Driver</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    #loginScreen { display:flex; }
+    #appScreen    { display:none; }
+
+    .page-body { padding: 36px 56px; max-width: 1100px; margin: 0 auto; }
+
+    .driver-profile {
+      display: flex; align-items: center; gap: 20px;
+      padding: 22px; background: #fff;
+      border: 1.5px solid var(--pink-pale); border-radius: var(--radius);
+      margin-bottom: 24px; box-shadow: var(--shadow);
+    }
+    .driver-ava-lg {
+      width: 62px; height: 62px; border-radius: 50%; flex-shrink: 0;
+      background: linear-gradient(135deg, var(--pink-blush), var(--pink-pale));
+      border: 2px solid var(--pink-soft);
+      display: flex; align-items: center; justify-content: center; font-size: 28px;
+    }
+    .driver-meta h2 { font-size: 22px; font-weight: 700; color: var(--text); margin-bottom: 4px; }
+    .driver-meta p  { font-size: 14px; color: var(--text-muted); }
+    .driver-meta .badges { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+    .status-ctrl { margin-left:auto; display:flex; flex-direction:column; align-items:flex-end; gap:8px; }
+    .status-ctrl label { font-size:11px; text-transform:uppercase; letter-spacing:1px; }
+    .toggle-row { display:flex; gap:8px; }
+
+    .stats-row { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:24px; }
+
+    /* fare setter */
+    .fare-setter {
+      background: #fff; border:1.5px solid var(--pink-pale);
+      border-radius: var(--radius); padding:20px; margin-bottom:24px;
+      box-shadow: var(--shadow);
+    }
+    .fare-setter h3 { font-size:16px; margin-bottom:12px; color:var(--text); }
+    .fare-row { display:flex; gap:12px; align-items:flex-end; }
+    .fare-row input { flex:1; }
+    .fare-setter p { font-size:12px; color:var(--text-muted); margin-top:10px; }
+
+    /* requests section */
+    .requests-section { background:#fff; border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; box-shadow:var(--shadow); }
+    .sec-top { display:flex; align-items:center; justify-content:space-between; padding:18px 22px; border-bottom:1px solid var(--border); }
+    .sec-top h3 { font-size:16px; font-weight:600; color:var(--text); }
+
+    .requests-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:14px; padding:20px; }
+
+    .request-card {
+      background: var(--beige-warm); border:1.5px solid var(--beige-deep);
+      border-radius:var(--radius); padding:18px; transition:all 0.2s; box-shadow:var(--shadow);
+    }
+    .request-card.pending-req { border-color:var(--pink-pale); background:var(--pink-blush); }
+    .request-card.accepted { border-color:#a5d6a7; background:#e8f5e9; }
+
+    .req-user { display:flex; align-items:center; gap:12px; margin-bottom:14px; }
+    .req-ava {
+      width:40px; height:40px; border-radius:50%;
+      background:linear-gradient(135deg,var(--pink-blush),var(--pink-pale));
+      border:1.5px solid var(--pink-pale);
+      display:flex; align-items:center; justify-content:center; font-size:18px;
+    }
+    .req-name { font-family:'Playfair Display',serif; font-size:15px; font-weight:600; color:var(--text); }
+    .req-time { font-size:11px; color:var(--text-muted); }
+    .req-detail { font-size:13px; color:var(--text-muted); line-height:1.7; }
+    .req-fare { font-family:'Playfair Display',serif; font-size:20px; font-weight:700; color:var(--pink); margin:10px 0 4px; }
+    .req-actions { display:flex; gap:8px; margin-top:12px; }
+
+    .accept-btn {
+      flex:1; padding:9px; background:var(--pink); color:#fff; border:none;
+      border-radius:var(--radius-sm); font-family:'DM Sans',sans-serif;
+      font-size:13px; font-weight:500; cursor:pointer; transition:all 0.2s;
+    }
+    .accept-btn:hover { background:var(--accent); }
+    .decline-btn {
+      padding:9px 14px; background:transparent; color:var(--text-muted);
+      border:1px solid var(--beige-deep); border-radius:var(--radius-sm);
+      font-family:'DM Sans',sans-serif; font-size:13px; cursor:pointer; transition:all 0.2s;
+    }
+    .decline-btn:hover { border-color:var(--pink); color:var(--pink); }
+
+    .history-table { overflow-x:auto; }
+    .user-bar { display:flex; align-items:center; gap:12px; background:#fff; border:1px solid var(--border); border-radius:30px; padding:7px 14px 7px 8px; }
+    .user-ava-sm { width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,var(--pink-blush),var(--pink-pale));display:flex;align-items:center;justify-content:center;font-size:15px; }
+    .logout-btn { background:none;border:none;color:var(--text-muted);font-size:12px;cursor:pointer;margin-left:2px; }
+    .logout-btn:hover { color:var(--pink); }
+
+    @media (max-width:900px) {
+      .page-body { padding:20px 16px; }
+      .stats-row { grid-template-columns:repeat(2,1fr); }
+      .driver-profile { flex-wrap:wrap; }
+      .status-ctrl { margin-left:0; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="loginScreen" class="login-screen">
+  <div class="login-box">
+    <div class="login-brand">
+      <div class="wordmark">Ride<span>Flow</span></div>
+      <p>Driver Portal</p>
+    </div>
+    <div class="login-title">Driver Sign In</div>
+    <div class="login-form">
+      <div class="form-group">
+        <label>Full Name</label>
+        <input type="text" id="driverName" placeholder="Your name">
+      </div>
+      <div class="form-group">
+        <label>Vehicle</label>
+        <input type="text" id="driverVehicle" placeholder="e.g. Honda City 2021">
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="loginPassword" placeholder="••••••••">
+      </div>
+      <div id="loginError" style="color:#c62828;font-size:13px;display:none;"></div>
+      <button class="btn-primary" onclick="doLogin()">Start Driving →</button>
+    </div>
+    <div class="demo-hint">Demo password: "drive123"</div>
+    <div class="login-footer"><a href="index.html">← Back to home</a></div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="appScreen">
+  <nav class="topbar">
+    <div class="logo">Ride<span>Flow</span></div>
+    <div class="nav-links">
+      <div class="user-bar">
+        <div class="user-ava-sm">🚘</div>
+        <span id="navName">—</span>
+        <button class="logout-btn" onclick="doLogout()">Sign out</button>
+      </div>
+      <a href="index.html" class="back-btn">← Home</a>
+    </div>
+  </nav>
+
+  <div class="page-body">
+    <p class="section-label" style="margin-bottom:16px;">Driver Mode</p>
+
+    <!-- Profile -->
+    <div class="driver-profile">
+      <div class="driver-ava-lg">🧑‍✈️</div>
+      <div class="driver-meta">
+        <h2 id="profileName">—</h2>
+        <p id="profileVehicle">—</p>
+        <div class="badges">
+          <span class="badge badge-gray" id="profileCity">📍 Rawalpindi</span>
+          <span class="badge" id="profileStatus">—</span>
+        </div>
+      </div>
+      <div class="status-ctrl">
+        <label>Availability</label>
+        <div class="toggle-row">
+          <button class="btn-primary" onclick="setStatus('online')" style="padding:8px 16px;font-size:13px;">Go Online</button>
+          <button class="btn-secondary" onclick="setStatus('offline')" style="padding:8px 16px;font-size:13px;">Go Offline</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-row">
+      <div class="stat-card">
+        <div class="stat-label">Requests Today</div>
+        <div class="stat-value" id="statRequests">0</div>
+        <div class="stat-sub">Incoming</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Accepted</div>
+        <div class="stat-value" id="statAccepted">0</div>
+        <div class="stat-sub">Confirmed rides</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Earned Today</div>
+        <div class="stat-value" id="statEarned" style="font-size:20px;">PKR 0</div>
+        <div class="stat-sub">From completed rides</div>
+      </div>
+      <div class="stat-card" style="background:var(--pink-blush);border-color:var(--pink-pale);">
+        <div class="stat-label">Your Fare Rate</div>
+        <div class="stat-value" id="statFare" style="color:var(--pink);">—</div>
+        <div class="stat-sub">PKR per trip</div>
+      </div>
+    </div>
+
+    <!-- Fare setter -->
+    <div class="fare-setter">
+      <h3>Set Your Fare</h3>
+      <div class="fare-row">
+        <div class="form-group" style="flex:1;">
+          <label>Fare Amount (PKR per trip)</label>
+          <input type="number" id="fareInput" placeholder="e.g. 450" min="50" max="5000">
+        </div>
+        <button class="btn-primary" onclick="saveFare()" style="white-space:nowrap;">Save Fare</button>
+      </div>
+      <p>Passengers will see your fare when browsing drivers. Set a competitive price to get more bookings.</p>
+    </div>
+
+    <!-- Ride Requests -->
+    <div class="requests-section">
+      <div class="sec-top">
+        <h3>Passenger Requests</h3>
+        <div style="display:flex;gap:8px;">
+          <button class="btn-secondary" onclick="addMockRequest()" style="padding:8px 16px;font-size:13px;">+ Simulate Request</button>
+          <button class="btn-secondary" onclick="refreshRequests()" style="padding:8px 16px;font-size:13px;">↻ Refresh</button>
+        </div>
+      </div>
+      <div class="requests-grid" id="requestsGrid">
+        <div style="grid-column:1/-1;" class="empty-state">
+          <div class="icon">🛎</div>
+          <p>No passenger requests yet. Go online to start receiving requests.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Ride History -->
+    <div style="margin-top:24px;">
+      <p class="section-label">Previous Rides</p>
+      <div class="requests-section">
+        <div class="sec-top"><h3>Ride History</h3></div>
+        <div class="history-table" id="historyContent">
+          <div class="empty-state"><div class="icon">📋</div><p>No ride history yet.</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── AUTH ──
+let driverProfile = JSON.parse(sessionStorage.getItem('rf_driver') || 'null');
+
+function doLogin() {
+  const name    = document.getElementById('driverName').value.trim();
+  const vehicle = document.getElementById('driverVehicle').value.trim();
+  const pass    = document.getElementById('loginPassword').value;
+  const err     = document.getElementById('loginError');
+  if (!name || !vehicle) { showErr('Please enter name and vehicle.'); return; }
+  if (pass !== 'drive123') { showErr('Incorrect password.'); return; }
+  const driver = { name, vehicle, status:'offline', fare:0 };
+  sessionStorage.setItem('rf_driver', JSON.stringify(driver));
+  showApp(driver);
+}
+function showErr(msg) { const el=document.getElementById('loginError'); el.textContent=msg; el.style.display='block'; }
+function showApp(driver) {
+  driverProfile = driver;
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('appScreen').style.display = 'block';
+  document.getElementById('profileName').textContent = driver.name;
+  document.getElementById('profileVehicle').textContent = '🚘 ' + driver.vehicle;
+  document.getElementById('navName').textContent = driver.name;
+  if (driver.fare) {
+    document.getElementById('fareInput').value = driver.fare;
+    document.getElementById('statFare').textContent = 'PKR '+driver.fare;
+  }
+  updateStatusBadge(driver.status);
+  loadFromAPI();
+}
+function doLogout() {
+  sessionStorage.removeItem('rf_driver');
+  document.getElementById('appScreen').style.display='none';
+  document.getElementById('loginScreen').style.display='flex';
+}
+if (driverProfile) showApp(driverProfile);
+
+// ── STATUS ──
+function setStatus(s) {
+  driverProfile.status = s;
+  sessionStorage.setItem('rf_driver', JSON.stringify(driverProfile));
+  updateStatusBadge(s);
+  try { fetch('http://localhost:5000/api/drivers/'+driverProfile.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:s})}); } catch(e){}
+}
+function updateStatusBadge(s) {
+  const el = document.getElementById('profileStatus');
+  el.textContent = s === 'online' ? 'Online' : 'Offline';
+  el.className = 'badge ' + (s==='online' ? 'badge-green' : 'badge-gray');
+}
+
+// ── FARE ──
+function saveFare() {
+  const f = parseInt(document.getElementById('fareInput').value);
+  if (!f || f < 50) { alert('Enter a valid fare (min PKR 50).'); return; }
+  driverProfile.fare = f;
+  sessionStorage.setItem('rf_driver', JSON.stringify(driverProfile));
+  document.getElementById('statFare').textContent = 'PKR '+f;
+  alert('Fare set to PKR '+f+'. Passengers will now see your rate.');
+}
+
+// ── REQUESTS ──
+let requests = JSON.parse(sessionStorage.getItem('rf_requests') || '[]');
+let accepted = JSON.parse(sessionStorage.getItem('rf_accepted') || '[]');
+
+const USER_NAMES = ['Ayesha Siddiqui','Omar Farooq','Zainab Mirza','Hamza Qureshi','Fatima Noor'];
+const PICKUPS    = ['Blue Area, Islamabad','F-6 Markaz','Rawalpindi Saddar','Bahria Town','DHA Phase 2'];
+const DROPS      = ['Faizabad','Murree Road','Centaurus Mall','PWD Society','Airport'];
+
+let mockCounter = 1;
+function addMockRequest() {
+  const req = {
+    id: 'req-'+Date.now(),
+    user: USER_NAMES[Math.floor(Math.random()*USER_NAMES.length)],
+    pickup: PICKUPS[Math.floor(Math.random()*PICKUPS.length)],
+    drop:   DROPS[Math.floor(Math.random()*DROPS.length)],
+    offer:  Math.round(300 + Math.random()*400),
+    time:   new Date().toLocaleTimeString(),
+    status: 'pending'
+  };
+  requests.unshift(req);
+  sessionStorage.setItem('rf_requests', JSON.stringify(requests));
+  document.getElementById('statRequests').textContent = requests.length;
+  renderRequests();
+}
+
+function renderRequests() {
+  const pending = requests.filter(r=>r.status==='pending');
+  if (!pending.length) {
+    document.getElementById('requestsGrid').innerHTML = `<div style="grid-column:1/-1;" class="empty-state"><div class="icon">🛎</div><p>No pending requests. Go online to start receiving.</p></div>`;
+    return;
+  }
+  document.getElementById('requestsGrid').innerHTML = pending.map(r=>`
+    <div class="request-card pending-req" id="rc-${r.id}">
+      <div class="req-user">
+        <div class="req-ava">🧑</div>
+        <div>
+          <div class="req-name">${r.user}</div>
+          <div class="req-time">Requested at ${r.time}</div>
+        </div>
+      </div>
+      <div class="req-detail">
+        📍 <b>From:</b> ${r.pickup}<br>
+        🏁 <b>To:</b> ${r.drop}
+      </div>
+      <div class="req-fare">PKR ${r.offer} <span style="font-size:13px;font-weight:400;font-family:'DM Sans',sans-serif;color:var(--text-muted);">user's offer</span></div>
+      <div class="req-actions">
+        <button class="accept-btn" onclick="acceptRequest('${r.id}', ${r.offer}, '${r.user}')">✓ Accept</button>
+        <button class="decline-btn" onclick="declineRequest('${r.id}')">✗ Decline</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function acceptRequest(id, offer, user) {
+  const req = requests.find(r=>r.id===id);
+  if (!req) return;
+  req.status = 'accepted';
+  accepted.push({...req, acceptedAt: new Date().toLocaleTimeString()});
+  sessionStorage.setItem('rf_requests', JSON.stringify(requests));
+  sessionStorage.setItem('rf_accepted', JSON.stringify(accepted));
+
+  const earned = accepted.reduce((s,r)=>s+(r.offer||0),0);
+  document.getElementById('statAccepted').textContent = accepted.length;
+  document.getElementById('statEarned').textContent = 'PKR '+earned;
+  renderRequests();
+  renderHistory();
+
+  // feedback
+  const grid = document.getElementById('requestsGrid');
+  const toast = document.createElement('div');
+  toast.style.cssText='position:fixed;bottom:24px;right:24px;background:var(--pink);color:#fff;padding:14px 22px;border-radius:12px;font-size:14px;font-weight:500;box-shadow:0 4px 20px rgba(194,24,91,0.3);z-index:999;';
+  toast.textContent = `✅ Accepted ${user}'s ride! PKR ${offer}`;
+  document.body.appendChild(toast);
+  setTimeout(()=>toast.remove(), 3000);
+}
+
+function declineRequest(id) {
+  requests = requests.filter(r=>r.id!==id);
+  sessionStorage.setItem('rf_requests', JSON.stringify(requests));
+  renderRequests();
+}
+
+function renderHistory() {
+  if (!accepted.length) {
+    document.getElementById('historyContent').innerHTML='<div class="empty-state"><div class="icon">📋</div><p>No ride history yet.</p></div>';
+    return;
+  }
+  document.getElementById('historyContent').innerHTML=`
+    <table>
+      <thead><tr><th>Passenger</th><th>From</th><th>To</th><th>Offer</th><th>Time</th></tr></thead>
+      <tbody>
+        ${accepted.map(r=>`
+          <tr>
+            <td>${r.user}</td>
+            <td style="color:var(--text-muted)">${r.pickup}</td>
+            <td style="color:var(--text-muted)">${r.drop}</td>
+            <td style="color:var(--pink);font-weight:600;">PKR ${r.offer}</td>
+            <td style="color:var(--text-muted);font-size:12px;">${r.acceptedAt}</td>
+          </tr>`).join('')}
+      </tbody>
+    </table>`;
+}
+
+async function loadFromAPI() {
+  try {
+    const res = await fetch('http://localhost:5000/api/rides/all');
+    const rides = await res.json();
+    // map API rides to history format
+    const mapped = rides.map(r=>({
+      id:r._id, user:r.userId||'User', pickup:'—', drop:r.dropCity||'—',
+      offer:r.fare, acceptedAt:new Date().toLocaleTimeString()
+    }));
+    if (mapped.length) { accepted = mapped; renderHistory(); }
+  } catch(e) {}
+  renderRequests();
+  renderHistory();
+}
+
+function refreshRequests() { loadFromAPI(); }
+</script>
+</body>
+</html>

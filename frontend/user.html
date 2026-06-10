@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RideFlow — Passenger</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    /* LOGIN */
+    #loginScreen { display:flex; }
+    #appScreen    { display:none; }
+
+    /* PAGE */
+    .page-body { padding: 36px 56px; max-width: 1200px; margin: 0 auto; }
+    .page-header { margin-bottom: 28px; }
+    .page-header h2 { font-size: 30px; font-weight: 700; color: var(--text); margin-bottom: 5px; }
+    .page-header p { color: var(--text-muted); font-size: 14px; }
+
+    .content-layout { display: grid; grid-template-columns: 380px 1fr; gap: 22px; align-items: start; }
+    .booking-panel { display: flex; flex-direction: column; gap: 14px; }
+
+    .input-group { position: relative; }
+    .input-icon { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); font-size: 15px; pointer-events: none; }
+    .input-group input { padding-left: 38px; }
+
+    .route-connector {
+      display: flex; align-items: center; gap: 10px;
+      color: var(--text-dim); font-size: 12px; padding: 0 4px;
+    }
+    .route-connector::before,.route-connector::after { content:''; flex:1; height:1px; background:var(--border); }
+
+    .fare-strip {
+      display: flex; justify-content: space-between; align-items: center;
+      background: var(--pink-blush); border: 1.5px solid var(--pink-pale);
+      border-radius: var(--radius-sm); padding: 14px 16px;
+    }
+    .fare-strip .flabel { font-size: 12px; color: var(--text-muted); font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; }
+    .fare-strip .fval { font-family: 'Playfair Display', serif; font-size: 22px; font-weight: 700; color: var(--pink); }
+
+    .map-hint { font-size: 12px; color: var(--text-dim); text-align: center; padding: 8px; }
+
+    /* Driver selection list */
+    .drivers-list-section { margin-top: 28px; }
+    .drivers-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px,1fr)); gap: 14px; margin-top: 14px; }
+
+    .result-card {
+      background: #fff; border: 1.5px solid var(--beige-deep);
+      border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow);
+    }
+    .result-card h3 { font-size: 15px; color: var(--pink); margin-bottom: 12px; }
+    .result-row { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+    .result-row:last-child { border-bottom: none; }
+    .result-row .key { color: var(--text-muted); }
+    .result-row .val { color: var(--text); font-weight: 500; }
+
+    /* user info bar */
+    .user-bar {
+      display: flex; align-items: center; gap: 12px;
+      background: #fff; border: 1px solid var(--border);
+      border-radius: 30px; padding: 8px 16px 8px 10px;
+    }
+    .user-ava-sm {
+      width: 32px; height: 32px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--pink-blush), var(--pink-pale));
+      display: flex; align-items: center; justify-content: center; font-size: 16px;
+    }
+    .user-bar span { font-size: 13px; font-weight: 500; color: var(--text); }
+    .logout-btn {
+      background: none; border: none; color: var(--text-muted);
+      font-size: 12px; cursor: pointer; padding: 0 4px; margin-left: 4px;
+    }
+    .logout-btn:hover { color: var(--pink); }
+
+    @media (max-width: 900px) {
+      .page-body { padding: 20px 16px; }
+      .content-layout { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══ LOGIN SCREEN ══ -->
+<div id="loginScreen" class="login-screen">
+  <div class="login-box">
+    <div class="login-brand">
+      <div class="wordmark">Ride<span>Flow</span></div>
+      <p>Passenger Portal</p>
+    </div>
+    <div class="login-title">Sign in to continue</div>
+    <div class="login-form">
+      <div class="form-group">
+        <label>Email</label>
+        <input type="email" id="loginEmail" placeholder="you@example.com">
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="loginPassword" placeholder="••••••••">
+      </div>
+      <div id="loginError" style="color:#c62828;font-size:13px;display:none;"></div>
+      <button class="btn-primary" onclick="doLogin()">Sign In →</button>
+    </div>
+    <div class="demo-hint">Demo: any email + password "pass123"</div>
+    <div class="login-footer"><a href="index.html">← Back to home</a></div>
+  </div>
+</div>
+
+<!-- ══ APP SCREEN ══ -->
+<div id="appScreen">
+  <nav class="topbar">
+    <div class="logo">Ride<span>Flow</span></div>
+    <div class="nav-links">
+      <div class="user-bar">
+        <div class="user-ava-sm">🧑</div>
+        <span id="navUsername">—</span>
+        <button class="logout-btn" onclick="doLogout()">Sign out</button>
+      </div>
+      <a href="index.html" class="back-btn">← Home</a>
+    </div>
+  </nav>
+
+  <div class="page-body">
+    <div class="page-header">
+      <p class="section-label">Passenger Mode</p>
+      <h2>Book Your Ride</h2>
+      <p>Set pickup & drop on the map, then choose a driver from the list below.</p>
+    </div>
+
+    <div class="content-layout">
+      <!-- LEFT PANEL -->
+      <div class="booking-panel">
+        <div class="card" style="display:flex;flex-direction:column;gap:14px;">
+          <div class="form-group">
+            <label>Pickup Location</label>
+            <div class="input-group">
+              <span class="input-icon">📍</span>
+              <input type="text" id="pickup" placeholder="Click map or enter address">
+            </div>
+          </div>
+          <div class="route-connector">via</div>
+          <div class="form-group">
+            <label>Drop-off Location</label>
+            <div class="input-group">
+              <span class="input-icon">🏁</span>
+              <input type="text" id="drop" placeholder="Click map or enter address">
+            </div>
+          </div>
+          <div class="fare-strip">
+            <span class="flabel">Est. Distance Fare</span>
+            <span class="fval" id="fareDisplay">— PKR</span>
+          </div>
+          <button class="btn-secondary" onclick="findDrivers()" style="width:100%;justify-content:center;">
+            🔍 Find Nearby Drivers
+          </button>
+        </div>
+        <p class="map-hint">💡 Click the map: first click = pickup, second = drop-off, third = reset</p>
+        <div id="rideResult"></div>
+      </div>
+
+      <!-- MAP -->
+      <div><div id="map"></div></div>
+    </div>
+
+    <!-- DRIVER SELECTION -->
+    <div class="drivers-list-section" id="driversSection" style="display:none;">
+      <p class="section-label">Select Your Driver</p>
+      <h3 style="font-size:22px;margin-bottom:6px;color:var(--text);">Nearby Drivers</h3>
+      <p style="font-size:14px;color:var(--text-muted);margin-bottom:16px;">Each driver has set their own fare. Pick the one you prefer.</p>
+      <div class="drivers-grid" id="driversGrid"></div>
+      <div id="bookConfirm" style="margin-top:20px;display:none;">
+        <button class="btn-primary" onclick="openPaymentModal()" style="font-size:15px;padding:14px 36px;">
+          Confirm Booking with Selected Driver →
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ ONLINE PAYMENT MODAL ══ -->
+<div id="paymentOverlay" class="payment-overlay">
+  <div class="payment-modal-card">
+    
+    <!-- LEFT PANEL: Ride & Fare Receipt -->
+    <div class="payment-summary-panel">
+      <div class="payment-summary-header">
+        <h3>Booking Payment</h3>
+        <p>RideFlow Checkout</p>
+        
+        <div class="ride-preview-card">
+          <div class="ride-preview-line">
+            <span class="ride-preview-icon">🧑‍✈️</span>
+            <div class="ride-preview-detail">
+              <span class="label-small">Selected Driver</span>
+              <span class="value-small" id="pmDriverName">—</span>
+            </div>
+          </div>
+          <div class="ride-preview-line">
+            <span class="ride-preview-icon">🚘</span>
+            <div class="ride-preview-detail">
+              <span class="label-small">Vehicle Details</span>
+              <span class="value-small" id="pmVehicleName">—</span>
+            </div>
+          </div>
+          <div class="ride-preview-line">
+            <span class="ride-preview-icon">📍</span>
+            <div class="ride-preview-detail">
+              <span class="label-small">Pickup Location</span>
+              <span class="value-small" id="pmPickup">—</span>
+            </div>
+          </div>
+          <div class="ride-preview-line">
+            <span class="ride-preview-icon">🏁</span>
+            <div class="ride-preview-detail">
+              <span class="label-small">Drop-off Location</span>
+              <span class="value-small" id="pmDrop">—</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <div class="payment-total-section">
+        <div class="payment-total-row">
+          <span class="payment-total-label">Total Fare</span>
+          <span class="payment-total-amount" id="pmTotalFare">PKR —</span>
+        </div>
+      </div>
+    </div>
+    
+    <!-- RIGHT PANEL: Payment Selection & Forms -->
+    <div class="payment-form-panel">
+      <!-- Processing overlay (inside the panel) -->
+      <div id="paymentProcessing" class="payment-processing-overlay">
+        <div id="pmSpinnerContainer" class="payment-spinner-container">
+          <div class="payment-spinner"></div>
+          <!-- Vector checkmark -->
+          <svg class="success-checkmark" id="pmSuccessCheckmark" viewBox="0 0 52 52">
+            <circle class="checkmark-circle" cx="26" cy="26" r="25" fill="none"/>
+            <path class="checkmark-check" fill="none" d="M14.1 27.2l7.1 7.2 16.7-16.8"/>
+          </svg>
+        </div>
+        <h4 id="pmProgressStatus" style="font-size:18px;margin-bottom:8px;color:var(--text);">Initiating Payment</h4>
+        <p id="pmProgressSub" style="font-size:13px;color:var(--text-muted);margin-bottom:20px;">Please do not close this window.</p>
+        
+        <ul class="processing-step-list">
+          <li class="processing-step" id="step-connect">
+            <span class="step-bullet"></span>
+            <span>Establish secure gateway connection</span>
+          </li>
+          <li class="processing-step" id="step-verify">
+            <span class="step-bullet"></span>
+            <span>Validate account credentials</span>
+          </li>
+          <li class="processing-step" id="step-deduct">
+            <span class="step-bullet"></span>
+            <span>Process transaction payout</span>
+          </li>
+        </ul>
+      </div>
+
+      <div class="payment-form-title">
+        <h4>Select Payment Method</h4>
+        <button class="payment-close-btn" onclick="closePaymentModal()">&times;</button>
+      </div>
+      
+      <!-- Method Tabs -->
+      <div class="payment-tabs-header">
+        <button class="payment-tab-btn active" onclick="switchPaymentTab('card')">💳 Card</button>
+        <button class="payment-tab-btn" onclick="switchPaymentTab('wallet')">📱 Wallet</button>
+        <button class="payment-tab-btn" onclick="switchPaymentTab('inapp')">💼 Balance</button>
+      </div>
+      
+      <!-- Card tab panel -->
+      <div id="tab-card" class="payment-tab-content active">
+        <!-- Interactive 3D Credit Card Viewport -->
+        <div class="card-viewport">
+          <div class="credit-card-3d" id="creditCard">
+            <!-- Front Face -->
+            <div class="card-face front">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <div class="card-chip"></div>
+                <div class="card-brand-logo brand-generic" id="cardBrandLogo"></div>
+              </div>
+              <div class="card-number-display" id="cardNumDisplay">•••• •••• •••• ••••</div>
+              <div class="card-meta-row">
+                <div>
+                  <div style="font-size:8px;">Card Holder</div>
+                  <div class="card-holder-display" id="cardHolderDisplay">YOUR NAME</div>
+                </div>
+                <div style="text-align:right;">
+                  <div style="font-size:8px;">Expires</div>
+                  <div class="card-expiry-display" id="cardExpiryDisplay">MM/YY</div>
+                </div>
+              </div>
+            </div>
+            <!-- Back Face -->
+            <div class="card-face back">
+              <div class="card-magnetic-stripe"></div>
+              <div class="card-signature-label">Signature / CVV</div>
+              <div class="card-signature-area" id="cardCvvDisplay">•••</div>
+              <div style="padding: 10px 20px; font-size: 8px; color: rgba(255,255,255,0.4); text-align: center;">
+                This mockup card is for verification purposes only.
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Inputs -->
+        <form id="cardForm" onsubmit="event.preventDefault(); submitPayment('card');" style="display:flex;flex-direction:column;gap:12px;">
+          <div class="form-group">
+            <label>Cardholder Name</label>
+            <input type="text" id="cardNameInput" placeholder="Name on card" required oninput="updateCardDetails()">
+          </div>
+          <div class="form-group">
+            <label>Card Number</label>
+            <input type="text" id="cardNumInput" placeholder="4111 2222 3333 4444" maxlength="19" required oninput="updateCardDetails()">
+          </div>
+          <div class="card-input-row">
+            <div class="form-group">
+              <label>Expiry Date</label>
+              <input type="text" id="cardExpiryInput" placeholder="MM/YY" maxlength="5" required oninput="updateCardDetails()">
+            </div>
+            <div class="form-group">
+              <label>CVV</label>
+              <input type="password" id="cardCvvInput" placeholder="•••" maxlength="4" required onfocus="flipCard(true)" onblur="flipCard(false)" oninput="updateCardDetails()">
+            </div>
+          </div>
+          <button type="submit" class="btn-primary" style="width:100%;justify-content:center;margin-top:8px;">
+            Pay Securely Now →
+          </button>
+        </form>
+      </div>
+      
+      <!-- Mobile wallet tab panel -->
+      <div id="tab-wallet" class="payment-tab-content">
+        <p style="font-size:13px;color:var(--text-muted);margin-bottom:14px;">
+          Choose your provider and enter your 11-digit mobile wallet number. You will receive a request on your phone.
+        </p>
+        <div class="wallet-selection-row">
+          <div class="wallet-option-card selected" id="opt-easypaisa" onclick="selectWalletProvider('easypaisa')">
+            <div class="wallet-logo-container">
+              <span class="wallet-logo-txt" style="color:#2e7d32;">easy</span><span class="wallet-logo-txt" style="color:#81c784;">paisa</span>
+            </div>
+            <span>EasyPaisa</span>
+          </div>
+          <div class="wallet-option-card" id="opt-jazzcash" onclick="selectWalletProvider('jazzcash')">
+            <div class="wallet-logo-container">
+              <span class="wallet-logo-txt" style="color:#ff6f00;">Jazz</span><span class="wallet-logo-txt" style="color:#d50000;">Cash</span>
+            </div>
+            <span>JazzCash</span>
+          </div>
+        </div>
+        
+        <form id="walletForm" onsubmit="event.preventDefault(); submitPayment('wallet');" style="display:flex;flex-direction:column;gap:12px;">
+          <div class="form-group">
+            <label id="walletPhoneLabel">EasyPaisa Mobile Number</label>
+            <input type="tel" id="walletPhoneInput" placeholder="e.g. 03001234567" minlength="11" maxlength="11" required>
+          </div>
+          <button type="submit" class="btn-primary" style="width:100%;justify-content:center;margin-top:8px;">
+            Authorize Mobile Payout →
+          </button>
+        </form>
+      </div>
+      
+      <!-- In-app Wallet tab panel -->
+      <div id="tab-inapp" class="payment-tab-content">
+        <p style="font-size:13px;color:var(--text-muted);margin-bottom:14px;">
+          Pay directly using your RideFlow pre-funded account balance. Fast, secure, and instant.
+        </p>
+        <div class="inapp-wallet-card">
+          <div class="inapp-wallet-title">Your In-App Wallet</div>
+          <div class="inapp-wallet-balance" id="inAppWalletBalance">PKR 2,500</div>
+        </div>
+        <div class="wallet-error-msg" id="walletErrorMsg">❌ Insufficient funds in RideFlow Wallet. Please select another method.</div>
+        <button class="btn-primary" id="btnInAppPay" onclick="submitPayment('inapp')" style="width:100%;justify-content:center;margin-top:8px;">
+          Deduct from Balance →
+        </button>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// ── AUTH ──
+const USERS = JSON.parse(localStorage.getItem('rf_users') || '[]');
+let currentUser = JSON.parse(sessionStorage.getItem('rf_user') || 'null');
+
+function doLogin() {
+  const email = document.getElementById('loginEmail').value.trim();
+  const pass  = document.getElementById('loginPassword').value;
+  const err   = document.getElementById('loginError');
+  if (!email || !pass) { showErr('Please fill in both fields.'); return; }
+  if (pass !== 'pass123' && !USERS.find(u => u.email===email && u.pass===pass)) {
+    showErr('Invalid email or password.'); return;
+  }
+  const name = email.split('@')[0].replace(/[._]/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
+  const user = { email, name };
+  sessionStorage.setItem('rf_user', JSON.stringify(user));
+  showApp(user);
+}
+function showErr(msg) {
+  const el = document.getElementById('loginError');
+  el.textContent = msg; el.style.display = 'block';
+}
+function showApp(user) {
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('appScreen').style.display = 'block';
+  document.getElementById('navUsername').textContent = user.name;
+  initMap();
+}
+function doLogout() {
+  sessionStorage.removeItem('rf_user');
+  document.getElementById('appScreen').style.display = 'none';
+  document.getElementById('loginScreen').style.display = 'flex';
+}
+
+if (currentUser) showApp(currentUser);
+
+// ── MAP ──
+let map, pickupMarker, dropMarker, routeLine;
+let routeDistance = 0;
+let selectedDriverId = null;
+
+const MOCK_DRIVERS = [
+  { id:'d1', name:'Ahmed Raza',    vehicle:'Toyota Corolla 2019', city:'Rawalpindi', rating:4.8, fare:0, status:'available' },
+  { id:'d2', name:'Sara Malik',    vehicle:'Honda City 2021',     city:'Rawalpindi', rating:4.6, fare:0, status:'available' },
+  { id:'d3', name:'Bilal Hassan',  vehicle:'Suzuki Swift 2020',   city:'Rawalpindi', rating:4.9, fare:0, status:'available' },
+  { id:'d4', name:'Nadia Khan',    vehicle:'KIA Sportage 2022',   city:'Islamabad',  rating:4.7, fare:0, status:'available' },
+];
+
+function initMap() {
+  map = L.map('map').setView([33.6844, 73.0479], 13);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution:'© OpenStreetMap' }).addTo(map);
+
+  const mkIcon = (color, shadow) => L.divIcon({
+    html: `<div style="width:18px;height:18px;background:${color};border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 4px ${shadow}"></div>`,
+    iconSize:[18,18], iconAnchor:[9,9], className:''
+  });
+  const pickupIcon = mkIcon('#c2185b','rgba(194,24,91,0.25)');
+  const dropIcon   = mkIcon('#ad1457','rgba(173,20,87,0.25)');
+
+  map.on('click', function(e) {
+    if (!pickupMarker) {
+      pickupMarker = L.marker(e.latlng, {icon:pickupIcon}).addTo(map).bindPopup('<b>Pickup</b>').openPopup();
+      document.getElementById('pickup').value = e.latlng.lat.toFixed(5)+', '+e.latlng.lng.toFixed(5);
+    } else if (!dropMarker) {
+      dropMarker = L.marker(e.latlng, {icon:dropIcon}).addTo(map).bindPopup('<b>Drop-off</b>').openPopup();
+      document.getElementById('drop').value = e.latlng.lat.toFixed(5)+', '+e.latlng.lng.toFixed(5);
+      drawRoute();
+    } else {
+      if(pickupMarker) map.removeLayer(pickupMarker);
+      if(dropMarker)   map.removeLayer(dropMarker);
+      if(routeLine)    map.removeLayer(routeLine);
+      pickupMarker = dropMarker = routeLine = null;
+      document.getElementById('pickup').value = '';
+      document.getElementById('drop').value = '';
+      document.getElementById('fareDisplay').textContent = '— PKR';
+      document.getElementById('driversSection').style.display = 'none';
+    }
+  });
+}
+
+function drawRoute() {
+  const p1 = pickupMarker.getLatLng(), p2 = dropMarker.getLatLng();
+  if (routeLine) map.removeLayer(routeLine);
+  routeLine = L.polyline([p1,p2], {color:'#c2185b', weight:3, dashArray:'8 6'}).addTo(map);
+  map.fitBounds([p1,p2], {padding:[40,40]});
+  routeDistance = parseFloat((map.distance(p1,p2)/1000).toFixed(2));
+  const baseFare = Math.round(50 + routeDistance * 22);
+  document.getElementById('fareDisplay').textContent = `PKR ${baseFare}`;
+}
+
+function findDrivers() {
+  const pickup = document.getElementById('pickup').value;
+  const drop   = document.getElementById('drop').value;
+  if (!pickup || !drop) { alert('Please set both pickup and drop-off on the map first.'); return; }
+
+  // Assign each mock driver a slightly varied fare
+  const base = Math.round(50 + routeDistance * 22);
+  const drivers = MOCK_DRIVERS.map((d,i) => ({
+    ...d,
+    fare: base + (i%2===0 ? Math.round(base*0.1) : -Math.round(base*0.05)) + i*15,
+    eta: 2 + i*3
+  }));
+
+  // Try real API, fallback to mock
+  fetch('http://localhost:5000/api/drivers')
+    .then(r=>r.json())
+    .then(real => renderDrivers(real.map((d,i) => ({
+      id: d._id, name:d.name, vehicle:d.vehicle, city:d.city,
+      rating: (4.5+Math.random()*0.5).toFixed(1),
+      fare: base + i*20, eta: 2+i*3, status:d.status
+    })).filter(d=>d.status==='available')))
+    .catch(()=> renderDrivers(drivers));
+
+  document.getElementById('driversSection').style.display = 'block';
+  document.getElementById('driversSection').scrollIntoView({behavior:'smooth'});
+}
+
+function renderDrivers(list) {
+  selectedDriverId = null;
+  document.getElementById('bookConfirm').style.display = 'none';
+  document.getElementById('driversGrid').innerHTML = list.map(d => `
+    <div class="driver-select-card" id="dc-${d.id}" onclick="selectDriver('${d.id}', ${d.fare}, '${d.name}', '${d.vehicle}')">
+      <div class="driver-select-top">
+        <div class="driver-ava-sm">🧑‍✈️</div>
+        <div>
+          <div class="driver-select-name">${d.name}</div>
+          <div class="driver-select-vehicle">🚘 ${d.vehicle} &nbsp;·&nbsp; 📍 ${d.city}</div>
+        </div>
+      </div>
+      <div class="driver-select-meta">
+        <div>
+          <div class="driver-fare">PKR ${d.fare} <span>/ trip</span></div>
+          <div style="font-size:12px;color:var(--text-muted);margin-top:3px;">ETA ${d.eta} min &nbsp;·&nbsp; ⭐ ${d.rating}</div>
+        </div>
+        <span class="badge badge-green">Available</span>
+      </div>
+    </div>
+  `).join('');
+}
+
+let _selectedFare = 0, _selectedName = '', _selectedVehicle = '';
+function selectDriver(id, fare, name, vehicle) {
+  document.querySelectorAll('.driver-select-card').forEach(c => c.classList.remove('selected'));
+  document.getElementById('dc-'+id).classList.add('selected');
+  selectedDriverId = id;
+  _selectedFare = fare; _selectedName = name; _selectedVehicle = vehicle;
+  document.getElementById('bookConfirm').style.display = 'block';
+}
+
+async function confirmBookingWithPayment(paymentMethod, paymentStatus) {
+  if (!selectedDriverId) return;
+  const pickup = document.getElementById('pickup').value;
+  const drop   = document.getElementById('drop').value;
+  try {
+    const res = await fetch('http://localhost:5000/api/rides', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ userId: currentUser?.email||'user', driverId: selectedDriverId,
+        pickupCoordinates:[73.0479,33.6844], dropCity:drop, fare:_selectedFare, paymentMethod, paymentStatus })
+    });
+    const data = await res.json();
+    const r = data.ride;
+    showConfirmation(r._id||'RF-'+Date.now(), r.status||'pending', _selectedFare, _selectedName, paymentMethod, paymentStatus);
+  } catch(e) {
+    showConfirmation('RF-'+Date.now(), 'pending', _selectedFare, _selectedName, paymentMethod, paymentStatus);
+  }
+}
+
+function showConfirmation(id, status, fare, driverName, paymentMethod, paymentStatus) {
+  let payBadge = '';
+  if (paymentMethod && paymentStatus) {
+    let methodText = paymentMethod === 'card' ? 'Credit Card' : 
+                     paymentMethod === 'easypaisa' ? 'EasyPaisa' :
+                     paymentMethod === 'jazzcash' ? 'JazzCash' :
+                     paymentMethod === 'inapp' ? 'RF Wallet' : 'Cash';
+    let statusClass = paymentStatus === 'paid' ? 'badge-green' : 'badge-red';
+    payBadge = `
+      <div class="result-row">
+        <span class="key">Payment</span>
+        <span class="val">
+          <span class="badge ${statusClass}">${methodText} (${paymentStatus.toUpperCase()})</span>
+        </span>
+      </div>`;
+  }
+
+  document.getElementById('rideResult').innerHTML = `
+    <div class="result-card" style="border-color:var(--pink-pale);background:var(--pink-blush);">
+      <h3>✅ Ride Confirmed!</h3>
+      <div class="result-row"><span class="key">Booking ID</span><span class="val">${id}</span></div>
+      <div class="result-row"><span class="key">Driver</span><span class="val">${driverName}</span></div>
+      <div class="result-row"><span class="key">Fare</span><span class="val">PKR ${fare}</span></div>
+      <div class="result-row"><span class="key">Status</span><span class="val"><span class="badge badge-yellow">${status}</span></span></div>
+      ${payBadge}
+    </div>`;
+  document.getElementById('driversSection').style.display = 'none';
+  document.getElementById('rideResult').scrollIntoView({behavior:'smooth'});
+}
+
+// ── PAYMENT GATEWAY SIMULATION ──
+let currentPaymentMethod = 'card';
+let selectedWalletProviderName = 'easypaisa';
+
+function openPaymentModal() {
+  if (!selectedDriverId) return;
+  
+  // Set details in summary panel
+  document.getElementById('pmDriverName').textContent = _selectedName;
+  document.getElementById('pmVehicleName').textContent = _selectedVehicle;
+  document.getElementById('pmPickup').textContent = document.getElementById('pickup').value || 'Selected on map';
+  document.getElementById('pmDrop').textContent = document.getElementById('drop').value || 'Selected on map';
+  document.getElementById('pmTotalFare').textContent = 'PKR ' + _selectedFare;
+  
+  // Fetch wallet balance
+  let walletBalance = parseFloat(localStorage.getItem('rf_wallet_balance') || '2500');
+  localStorage.setItem('rf_wallet_balance', walletBalance);
+  document.getElementById('inAppWalletBalance').textContent = 'PKR ' + walletBalance.toLocaleString();
+  
+  // Check wallet balance
+  const errorMsg = document.getElementById('walletErrorMsg');
+  const btnInAppPay = document.getElementById('btnInAppPay');
+  if (_selectedFare > walletBalance) {
+    errorMsg.classList.add('visible');
+    btnInAppPay.disabled = true;
+    btnInAppPay.style.opacity = '0.5';
+    btnInAppPay.style.cursor = 'not-allowed';
+  } else {
+    errorMsg.classList.remove('visible');
+    btnInAppPay.disabled = false;
+    btnInAppPay.style.opacity = '1';
+    btnInAppPay.style.cursor = 'pointer';
+  }
+  
+  // Open overlay
+  document.getElementById('paymentOverlay').classList.add('active');
+}
+
+function closePaymentModal() {
+  document.getElementById('paymentOverlay').classList.remove('active');
+  
+  // Reset processing screen state
+  const proc = document.getElementById('paymentProcessing');
+  proc.classList.remove('active');
+  document.getElementById('pmSpinnerContainer').classList.remove('success');
+  document.getElementById('pmProgressStatus').textContent = 'Initiating Payment';
+  document.getElementById('pmProgressSub').textContent = 'Please do not close this window.';
+  
+  // Clear steps
+  document.getElementById('step-connect').className = 'processing-step';
+  document.getElementById('step-verify').className = 'processing-step';
+  document.getElementById('step-deduct').className = 'processing-step';
+  
+  // Reset card inputs
+  document.getElementById('cardForm').reset();
+  document.getElementById('walletForm').reset();
+  updateCardDetails();
+  flipCard(false);
+}
+
+function switchPaymentTab(method) {
+  currentPaymentMethod = method;
+  
+  // Update tabs buttons UI
+  document.querySelectorAll('.payment-tab-btn').forEach(btn => {
+    btn.classList.remove('active');
+  });
+  
+  // Find which tab button to make active
+  let activeBtn;
+  if (method === 'card') {
+    activeBtn = document.querySelector('.payment-tab-btn:nth-child(1)');
+  } else if (method === 'wallet') {
+    activeBtn = document.querySelector('.payment-tab-btn:nth-child(2)');
+  } else {
+    activeBtn = document.querySelector('.payment-tab-btn:nth-child(3)');
+  }
+  if (activeBtn) activeBtn.classList.add('active');
+  
+  // Update tab content
+  document.querySelectorAll('.payment-tab-content').forEach(content => {
+    content.classList.remove('active');
+  });
+  document.getElementById('tab-' + method).classList.add('active');
+  
+  // If CVV input was focused, reset flip
+  flipCard(false);
+}
+
+function selectWalletProvider(provider) {
+  selectedWalletProviderName = provider;
+  
+  // Update UI selection classes
+  document.getElementById('opt-easypaisa').classList.remove('selected');
+  document.getElementById('opt-jazzcash').classList.remove('selected');
+  document.getElementById('opt-' + provider).classList.add('selected');
+  
+  // Update phone label and placeholder
+  const label = document.getElementById('walletPhoneLabel');
+  const input = document.getElementById('walletPhoneInput');
+  if (provider === 'easypaisa') {
+    label.textContent = 'EasyPaisa Mobile Number';
+    input.placeholder = 'e.g. 03001234567';
+  } else {
+    label.textContent = 'JazzCash Mobile Number';
+    input.placeholder = 'e.g. 03001234567';
+  }
+}
+
+function flipCard(isFlipped) {
+  const card = document.getElementById('creditCard');
+  if (isFlipped) {
+    card.classList.add('flipped');
+  } else {
+    card.classList.remove('flipped');
+  }
+}
+
+function updateCardDetails() {
+  const nameInput = document.getElementById('cardNameInput').value;
+  const numInput = document.getElementById('cardNumInput');
+  const expiryInput = document.getElementById('cardExpiryInput');
+  const cvvInput = document.getElementById('cardCvvInput').value;
+  
+  // 1. Format Card Number (adds space every 4 digits)
+  let numVal = numInput.value.replace(/\D/g, '');
+  let formattedNum = '';
+  for (let i = 0; i < numVal.length; i++) {
+    if (i > 0 && i % 4 === 0) formattedNum += ' ';
+    formattedNum += numVal[i];
+  }
+  numInput.value = formattedNum;
+  
+  // 2. Format Expiry (adds / after 2 digits)
+  let expVal = expiryInput.value.replace(/\D/g, '');
+  let formattedExp = '';
+  if (expVal.length > 2) {
+    formattedExp = expVal.substring(0, 2) + '/' + expVal.substring(2, 4);
+  } else {
+    formattedExp = expVal;
+  }
+  expiryInput.value = formattedExp;
+  
+  // 3. Update Displays
+  document.getElementById('cardHolderDisplay').textContent = nameInput.trim() ? nameInput.toUpperCase() : 'YOUR NAME';
+  document.getElementById('cardNumDisplay').textContent = formattedNum ? formattedNum : '•••• •••• •••• ••••';
+  document.getElementById('cardExpiryDisplay').textContent = formattedExp ? formattedExp : 'MM/YY';
+  document.getElementById('cardCvvDisplay').textContent = cvvInput ? cvvInput.replace(/./g, '•') : '•••';
+  
+  // 4. Brand Card Logo Detection
+  const logo = document.getElementById('cardBrandLogo');
+  logo.className = 'card-brand-logo';
+  if (numVal.startsWith('4')) {
+    logo.classList.add('brand-visa');
+  } else if (numVal.startsWith('5')) {
+    logo.classList.add('brand-mastercard');
+  } else {
+    logo.classList.add('brand-generic');
+  }
+}
+
+function submitPayment(customMethod) {
+  // If customMethod is wallet/inapp, use that, otherwise tab selection
+  let method = customMethod || currentPaymentMethod;
+  if (method === 'wallet') {
+    method = selectedWalletProviderName; // easypaisa or jazzcash
+  }
+  
+  // Activate processing screen
+  const proc = document.getElementById('paymentProcessing');
+  proc.classList.add('active');
+  
+  const stepConnect = document.getElementById('step-connect');
+  const stepVerify = document.getElementById('step-verify');
+  const stepDeduct = document.getElementById('step-deduct');
+  
+  // Execute animated checkout sequence
+  // Step 1: Gateway connect
+  stepConnect.classList.add('active');
+  document.getElementById('pmProgressStatus').textContent = 'Connecting...';
+  
+  setTimeout(() => {
+    stepConnect.classList.remove('active');
+    stepConnect.classList.add('done');
+    
+    // Step 2: Verification
+    stepVerify.classList.add('active');
+    document.getElementById('pmProgressStatus').textContent = 'Verifying credentials...';
+    
+    setTimeout(() => {
+      stepVerify.classList.remove('active');
+      stepVerify.classList.add('done');
+      
+      // Step 3: Deduction
+      stepDeduct.classList.add('active');
+      document.getElementById('pmProgressStatus').textContent = 'Processing transaction...';
+      
+      setTimeout(() => {
+        stepDeduct.classList.remove('active');
+        stepDeduct.classList.add('done');
+        
+        // Success checkmark splash
+        document.getElementById('pmSpinnerContainer').classList.add('success');
+        document.getElementById('pmProgressStatus').textContent = 'Payment Approved! 🎉';
+        document.getElementById('pmProgressSub').textContent = 'Your ride booking has been processed.';
+        
+        // If in-app wallet, deduct actual funds from mock balance
+        if (method === 'inapp') {
+          let balance = parseFloat(localStorage.getItem('rf_wallet_balance') || '2500');
+          balance = Math.max(0, balance - _selectedFare);
+          localStorage.setItem('rf_wallet_balance', balance);
+        }
+        
+        // Final transition to confirmation API
+        setTimeout(() => {
+          closePaymentModal();
+          confirmBookingWithPayment(method, 'paid');
+        }, 1600);
+        
+      }, 1000);
+      
+    }, 1200);
+    
+  }, 1200);
+}
+</script>
+</body>
+</html>
